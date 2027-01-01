@@ -5515,6 +5515,28 @@ function fixDsOnce(){
   saveDB();
   try{ localStorage.setItem('brush.dsfix.v1.'+uid,'1'); }catch(e){}
 }
+/* 给指定账号补上「数据结构」科目（名字就是数据结构，不走调试改名、不要密码） */
+function grantDsNamed(){
+  var uid=currentUser();
+  if(!uid||uid==='_'||uid==='') return;
+  var flag='brush.grantds.v1.'+uid;
+  try{ if(localStorage.getItem(flag)==='1') return; }catch(e){}
+  var nm='';
+  try{ accountsInit().forEach(function(a){ if(a&&a.id===uid) nm=String(a.name||''); }); }catch(e){}
+  if(nm.toLowerCase()!=='llllatte') return;
+  if(!(typeof SEED!=='undefined'&&SEED&&SEED.bank&&SEED.bank.ds)) return;
+  var pid=null;
+  (db.projects||[]).forEach(function(p){ if(p&&(p.name==='数据结构'||p.name==='调试')) pid=p.id; });
+  if(pid===null){
+    pid='pg_ds';
+    if((db.projects||[]).some(function(p){ return p&&p.id===pid; })) pid='pg_ds_'+Date.now().toString(36);
+    db.projects=db.projects||[];
+    db.projects.push({id:pid,name:'数据结构',createdAt:Date.now(),opts:{shuffle:false,hl:1}});
+  }
+  try{ syncSeedBank('ds',pid); }catch(e){ try{console.error(e);}catch(_){} }
+  saveDB();
+  try{ localStorage.setItem(flag,'1'); }catch(e){}
+}
 /* 英语库补进翻译题（老账号也会补，不受 u1-u4 不带主观题的限制） */
 function fixEnOnce(){
   var uid=currentUser();
@@ -5767,6 +5789,7 @@ function bootSession(){
   try{ fixSubjOnce(); }catch(e){ try{console.error(e);}catch(_){} reportError('主观题校验已跳过，不影响使用'); }
   try{ fixDsOnce(); }catch(e){ try{console.error(e);}catch(_){} }
   try{ fixEnOnce(); }catch(e){ try{console.error(e);}catch(_){} }
+  try{ grantDsNamed(); }catch(e){ try{console.error(e);}catch(_){} }
   try{ fixIdsOnce(); }catch(e){ try{console.error(e);}catch(_){} reportError('题目编号校验已跳过，不影响使用'); }
   try{ render(); }catch(e){
     try{console.error(e);}catch(_){}
