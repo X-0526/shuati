@@ -705,13 +705,13 @@ body.lk-tablet #app{border-left:1px solid var(--line);border-right:1px solid var
 .blankwrap{font-size:16.5px;line-height:2.4;color:var(--ink);word-break:break-word;overflow-wrap:anywhere}
 .bk{box-sizing:border-box;max-width:9em;font:inherit;font-size:16px;color:var(--ink);background:transparent;
   border:0;border-bottom:1.5px dashed var(--ink3);border-radius:0;padding:1px 2px;margin:0 2px;outline:none;text-align:center;
-  white-space:nowrap;text-overflow:clip}
+  white-space:nowrap;text-overflow:clip;line-height:1.2;height:1.35em;vertical-align:0.22em}
 .bk::placeholder{color:var(--ink3);font-size:12px;letter-spacing:0;white-space:nowrap}
 .bk:not(:placeholder-shown){border-bottom-style:solid}
 .bk:focus{border-bottom-color:var(--ink)}
 .bk.ok{border-bottom-color:#1a6fd4;color:#1a6fd4}
 .bk.no{border-bottom-color:var(--red);color:var(--red);text-decoration:line-through}
-.bkans{background:var(--bg2);border-bottom:1.5px solid #1a6fd4;border-radius:3px 3px 0 0;padding:1px 6px;margin:0 2px;color:var(--ink);font-size:16px}
+.bkans{background:transparent;border-bottom:1.5px solid #1a6fd4;border-radius:0;padding:0 2px;margin:0 2px;color:var(--ink);font-size:16px}
 .bkans.noans{border-bottom-color:var(--red)}
 .bkans s.uans{color:var(--ink3);text-decoration:line-through;margin-right:8px}
 .blankres{font-size:14.5px;color:var(--ink2);margin-top:14px;white-space:nowrap}
@@ -3194,7 +3194,8 @@ function writeResultHTML(q){
   return h;
 }
 function blankHTML(q){
-  var obj=(q.answer||[]).filter(Boolean).join('\n').trim();
+  var raw=(q.answer||[]).filter(Boolean).join('\n').trim();
+  var obj=raw.replace(/\[\[|\]\]/g,'');
   if(!Q.blanks) Q.blanks=blankPlan(obj,(q.seen||0)%3);
   if(!Q.blanks.length) return '<div class="soltext" style="color:var(--ink3)">这题没有可以挖空的答案</div>';
   Q.bvals=Q.bvals||{};
@@ -3228,7 +3229,7 @@ function blankHTML(q){
   }else{
     h+='<div class="blankres">填对 '+Q.bright+' / '+Q.btotal+' 空</div>';
   }
-  var keyAns=keyHTML(obj,q.pid);
+  var keyAns=keyHTML(raw,q.pid);
   h+='<details class="peek"'+(Q.judged?' open':'')+'><summary>'+(Q.judged?'标准答案':'看标准答案')+'</summary>'
     +'<div class="soltext">'+keyAns+'</div>'
     +(keyAns.indexOf('class="hlw"')>=0?hlBarHTML():'')
