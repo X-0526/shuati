@@ -704,9 +704,9 @@ body.lk-tablet #app{border-left:1px solid var(--line);border-right:1px solid var
 .blankbar b{color:var(--ink2);font-weight:600}
 .blankwrap{font-size:16.5px;line-height:2.4;color:var(--ink);word-break:break-word;overflow-wrap:anywhere}
 .bk{box-sizing:border-box;max-width:9em;font:inherit;font-size:16px;color:var(--ink);background:transparent;
-  border:0;border-bottom:1.5px dashed var(--ink3);border-radius:0;padding:1px 2px;margin:0 2px;outline:none;text-align:center;
-  white-space:nowrap;text-overflow:clip;line-height:1.2;height:1.35em;vertical-align:0.22em}
-.bk::placeholder{color:var(--ink3);font-size:12px;letter-spacing:0;white-space:nowrap}
+  border:0;border-bottom:1.5px dashed var(--ink3);border-radius:0;padding:0 2px;margin:0 2px;outline:none;text-align:center;
+  white-space:nowrap;text-overflow:clip;line-height:1.05;height:1.05em;vertical-align:-0.16em}
+.bk::placeholder{color:var(--ink3);font-size:13.5px;letter-spacing:0;white-space:nowrap}
 .bk:not(:placeholder-shown){border-bottom-style:solid}
 .bk:focus{border-bottom-color:var(--ink)}
 .bk.ok{border-bottom-color:#1a6fd4;color:#1a6fd4}
@@ -2958,6 +2958,63 @@ function candPool(txt){
   return {pts:pts,per:per,cands:cands};
 }
 function effCount(s){return String(s||'').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g,'').length;}
+function blankRanges(raw){
+  var out=[],i=0,plain='';
+  while(i<raw.length){
+    if(raw.substr(i,2)==='[['){
+      var e=raw.indexOf(']]',i+2);
+      if(e<0){ plain+=raw.slice(i); break; }
+      var w=raw.slice(i+2,e);
+      out.push({a:plain.length,b:plain.length+w.length,t:w});
+      plain+=w; i=e+2;
+    }else{ plain+=raw.charAt(i); i++; }
+  }
+  return {txt:plain,marks:out};
+}
+
+/* 挖空只挖「蓝色重点词」：手动标了 [[ ]] 就按标注；没标就走标蓝同一套 keyRuns，保证挖的空=蓝词 */
+function blankPlanKeyword(raw,round){
+  var src=String(raw||'');
+  if(src.indexOf('[[')<0){
+    var mk=markKeys(src,12);
+    if(mk.indexOf('[[')<0) return null;
+    src=mk;
+  }
+  var pr=blankRanges(src);
+  var txt=pr.txt;
+  var marks=pr.marks.filter(function(m){
+    return (m.b-m.a)>=1&&/[\u4e00-\u9fa5A-Za-z0-9]/.test(txt.slice(m.a,m.b));
+  });
+  if(!marks.length) return null;
+  var eff=effCount(txt),cov=0;
+  marks.forEach(function(m){ cov+=effCount(txt.slice(m.a,m.b)); });
+  var extra=[],seen=marks.slice();
+  if(cov<eff*0.18){
+    var pos=0;
+    blankPlan(txt,round||0).forEach(function(t){
+      if(t.type==='text'){ pos+=t.v.length; return; }
+      var c={a:pos,b:pos+t.v.length,t:t.v}; pos+=t.v.length;
+      if(cov>=eff*0.25) return;
+      if(seen.some(function(m){ return c.a<m.b&&c.b>m.a; })) return;
+      seen.push(c); extra.push(c); cov+=effCount(c.t);
+    });
+  }
+  return buildTokens(txt,marks.concat(extra));
+}
+function buildTokens(txt,picks){
+  picks=picks.slice().sort(function(x,y){return x.a-y.a;});
+  var toks=[],last=0,bid=0;
+  picks.forEach(function(pk){
+    if(pk.a<last) return;
+    if(pk.a>last) toks.push({type:'text',v:txt.slice(last,pk.a)});
+    var v=txt.slice(pk.a,pk.b);
+    toks.push({type:'blank',v:v,i:bid++,first:v.charAt(0)});
+    last=pk.b;
+  });
+  if(last<txt.length) toks.push({type:'text',v:txt.slice(last)});
+  return toks;
+}
+
 function blankPlan(ans,round){
   var txt=String(ans||'').trim();
   if(!txt) return [];
@@ -3196,7 +3253,7 @@ function writeResultHTML(q){
 function blankHTML(q){
   var raw=(q.answer||[]).filter(Boolean).join('\n').trim();
   var obj=raw.replace(/\[\[|\]\]/g,'');
-  if(!Q.blanks) Q.blanks=blankPlan(obj,(q.seen||0)%3);
+  if(!Q.blanks) Q.blanks=blankPlanKeyword(raw,(q.seen||0)%3)||blankPlan(obj,(q.seen||0)%3);
   if(!Q.blanks.length) return '<div class="soltext" style="color:var(--ink3)">这题没有可以挖空的答案</div>';
   Q.bvals=Q.bvals||{};
   var nBlank=0,filled=0;
